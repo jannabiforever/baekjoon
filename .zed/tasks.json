@@ -1,0 +1,24 @@
+[
+  {
+    "label": "BOJ: new problem",
+    "command": "printf '문제 번호: ' && read id && python3 -I tools/new.py \"$id\""
+  },
+  {
+    "label": "BOJ: test $ZED_STEM",
+    "command": "cargo",
+    "args": ["test", "--bin", "$ZED_STEM"],
+    "save": "all"
+  },
+  {
+    "label": "BOJ: run $ZED_STEM",
+    "command": "cargo",
+    "args": ["run", "--release", "--bin", "$ZED_STEM"],
+    "save": "all"
+  },
+  {
+    "label": "BOJ: bundle $ZED_STEM",
+    "command": "python3",
+    "args": ["-I", "tools/bundle.py", "$ZED_STEM"],
+    "save": "all"
+  }
+]

@@ -1,0 +1,38 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "BOJ: new problem",
+      "type": "shell",
+      "command": "python3",
+      "args": ["-I", "tools/new.py", "${input:problem}"],
+      "problemMatcher": []
+    },
+    {
+      "label": "BOJ: test current",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["test", "--bin", "${fileBasenameNoExtension}"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "BOJ: run current",
+      "type": "shell",
+      "command": "cargo",
+      "args": ["run", "--release", "--bin", "${fileBasenameNoExtension}"],
+      "problemMatcher": []
+    },
+    {
+      "label": "BOJ: bundle current",
+      "type": "shell",
+      "command": "python3",
+      "args": ["-I", "tools/bundle.py", "${fileBasenameNoExtension}"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    { "id": "problem", "type": "promptString", "description": "백준 문제 번호" }
+  ]
+}
