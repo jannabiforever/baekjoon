@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 import re
 import shutil
 import subprocess
@@ -5,7 +6,7 @@ import sys
 from pathlib import Path
 
 if len(sys.argv) != 2:
-    sys.exit('usage: python3 -I tools/bundle.py <id>')
+    sys.exit('usage: tools/bundle.py <id>')
 bin_id = sys.argv[1]
 root = Path(__file__).resolve().parent.parent
 # BOJ compiles with rustc 1.90.0 (checked 2026-11-24 at https://help.acmicpc.net/language/info/all).
@@ -13,20 +14,45 @@ JUDGE_TOOLCHAIN = '1.90'
 MOD = re.compile(r'^(\s*)(pub(?:\([^)]*\))?\s+)?mod\s+(\w+);\s*$', re.M)
 
 
-def inline(path):
+def child(path, name):
+    base = path.parent if path.name in ('lib.rs', 'mod.rs') else path.parent / path.stem
+    return next((c for c in (base / f'{name}.rs', base / name / 'mod.rs') if c.exists()), None)
+
+
+def inline(path, keep=None):
     def repl(m):
         indent, vis, name = m.group(1), m.group(2) or '', m.group(3)
-        base = path.parent if path.name in ('lib.rs', 'mod.rs') else path.parent / path.stem
-        child = next((c for c in (base / f'{name}.rs', base / name / 'mod.rs') if c.exists()), None)
-        if child is None:
+        c = child(path, name)
+        if c is None:
             return m.group(0)
-        return f'{indent}{vis}mod {name} {{\n{inline(child)}\n{indent}}}'
+        if keep is not None and name not in keep:
+            return ''
+        return f'{indent}{vis}mod {name} {{\n{inline(c)}\n{indent}}}'
     return MOD.sub(repl, path.read_text())
 
 
-lib = inline(root / 'src' / 'lib.rs')
-assert '#[macro_export]' not in lib, 'shortcut: #[macro_export] in the lib is not supported. The macro lands at the crate root of Main.rs, so `use baekjoon::<name>;` in the bin fails (E0432). Strip those import lines from the bin here when the first macro is added.'
+lib_path = root / 'src' / 'lib.rs'
 main = (root / 'src' / 'bin' / f'{bin_id}.rs').read_text()
+
+# Tree-shaking: keep only the top-level lib modules reachable from the bin.
+# shortcut: module granularity and regex matching, so it may keep too much (harmless) and a glob like `use baekjoon::*` keeps too little (rustc below fails loudly). Go item-level only if the 소스 길이 limit ever bites.
+bodies = {m.group(3): inline(c) for m in MOD.finditer(lib_path.read_text()) if (c := child(lib_path, m.group(3)))}
+PATH = r'\b(?:baekjoon|crate|super)::(?:\{[^;]*?)?'
+
+
+def refs(text, prefix):
+    return {n for n in bodies if re.search(prefix + rf'\b{n}\b', text)}
+
+
+keep = refs(main, PATH) | refs(MOD.sub('', lib_path.read_text()), '')
+todo = list(keep)
+while todo:
+    new = refs(bodies[todo.pop()], PATH) - keep
+    keep |= new
+    todo += new
+
+lib = inline(lib_path, keep).strip()
+assert '#[macro_export]' not in lib, 'shortcut: #[macro_export] in the lib is not supported. The macro lands at the crate root of Main.rs, so `use baekjoon::<name>;` in the bin fails (E0432). Strip those import lines from the bin here when the first macro is added.'
 src = f'{main.rstrip()}\n\n#[allow(dead_code)]\nmod baekjoon {{\n{lib}\n}}\n'
 leftover = MOD.search(src)
 assert leftover is None, f'unresolved module: {leftover and leftover.group(3)}'

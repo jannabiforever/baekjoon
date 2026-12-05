@@ -4,8 +4,8 @@
     {
       "label": "BOJ: new problem",
       "type": "shell",
-      "command": "python3",
-      "args": ["-I", "tools/new.py", "${input:problem}"],
+      "command": "tools/new.py",
+      "args": ["${input:problem}"],
       "problemMatcher": []
     },
     {
@@ -26,8 +26,8 @@
     {
       "label": "BOJ: bundle current",
       "type": "shell",
-      "command": "python3",
-      "args": ["-I", "tools/bundle.py", "${fileBasenameNoExtension}"],
+      "command": "tools/bundle.py",
+      "args": ["${fileBasenameNoExtension}"],
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": []
     }
