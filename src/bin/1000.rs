@@ -15,9 +15,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sample() {
+    fn sample_1() {
         let mut out = Vec::new();
         solve(&mut Scanner::from_reader("1 2".as_bytes()), &mut out);
-        assert_eq!(out, b"3\n");
+        assert_eq!(out, "3\n".as_bytes());
     }
 }
