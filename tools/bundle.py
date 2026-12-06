@@ -11,6 +11,7 @@ bin_id = sys.argv[1]
 root = Path(__file__).resolve().parent.parent
 # BOJ compiles with rustc 1.90.0 (checked 2026-11-24 at https://help.acmicpc.net/language/info/all).
 JUDGE_TOOLCHAIN = '1.90'
+CFG_TEST = re.compile(r'^[ \t]*#\[cfg\(test\)\]\s*mod\s+\w+\s*\{', re.M)
 MOD = re.compile(r'^(\s*)(pub(?:\([^)]*\))?\s+)?mod\s+(\w+);\s*$', re.M)
 
 
@@ -53,7 +54,21 @@ while todo:
 
 lib = inline(lib_path, keep).strip()
 assert '#[macro_export]' not in lib, 'shortcut: #[macro_export] in the lib is not supported. The macro lands at the crate root of Main.rs, so `use baekjoon::<name>;` in the bin fails (E0432). Strip those import lines from the bin here when the first macro is added.'
-src = f'{main.rstrip()}\n\n#[allow(dead_code)]\nmod baekjoon {{\n{lib}\n}}\n'
+
+
+def strip_tests(src):
+    # shortcut: counts raw braces, so an unbalanced `{` or `}` inside a string/char literal of a test module cuts at the wrong place (rustc below then fails). Use a real lexer if that ever happens.
+    while m := CFG_TEST.search(src):
+        depth, i = 1, m.end()
+        while depth:
+            depth += {'{': 1, '}': -1}.get(src[i], 0)
+            i += 1
+        src = src[:m.start()].rstrip() + '\n' + src[i:].lstrip('\n')
+    return src
+
+
+assert strip_tests('fn a() {}\n\n#[cfg(test)]\nmod tests {\n    fn t() { assert!(true, "{}", 1); }\n}\nfn b() {}\n') == 'fn a() {}\nfn b() {}\n'
+src = strip_tests(f'{main.rstrip()}\n\n#[allow(dead_code)]\nmod baekjoon {{\n{lib}\n}}\n')
 leftover = MOD.search(src)
 assert leftover is None, f'unresolved module: {leftover and leftover.group(3)}'
 
